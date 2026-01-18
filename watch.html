@@ -1,0 +1,208 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gyantube — Watch</title>
+    <style>
+        :root {
+            --bg: #0f0f12;
+            --text: #e6eef6;
+            --muted: #9aa3ad;
+            --accent: #ff0000;
+            --card: #0b0b0c
+        }
+
+        body {
+            margin: 0;
+            font-family: Inter,system-ui;
+            background: var(--bg);
+            color: var(--text)
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            padding: 8px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.03)
+        }
+
+        main {
+            max-width: 1100px;
+            margin: 16px auto;
+            padding: 0 16px;
+            display: flex;
+            gap: 18px
+        }
+
+        .player {
+            flex: 1;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden
+        }
+
+        video {
+            width: 100%;
+            height: 56.25vw;
+            max-height: 640px;
+            background: #000
+        }
+
+        .meta {
+            width: 360px;
+            min-width: 260px
+        }
+
+        .title {
+            font-size: 20px;
+            margin: 8px 0 6px
+        }
+
+        .small {
+            color: var(--muted);
+            font-size: 14px
+        }
+
+        .desc {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 10px
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px
+        }
+
+        .btn {
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 0;
+            background: rgba(255,255,255,0.04);
+            color: var(--text);
+            cursor: pointer
+        }
+
+        @media(max-width:900px) {
+            main {
+                flex-direction: column
+            }
+
+            .meta {
+                width: auto
+            }
+
+            video {
+                height: 220px
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div style="font-weight:700">Gyantube</div>
+        <div style="flex:1"></div>
+        <a href="index.html" style="color:var(--text);text-decoration:none">Home</a>
+    </header>
+
+    <main>
+        <div class="player">
+            <video id="videoPlayer" controls  playsinline></video>
+        </div>
+
+        <aside class="meta">
+            <h1 id="title" class="title">Loading...</h1>
+            <div id="metaLine" class="small">—</div>
+            <div class="controls">
+                <button id="likeBtn" class="btn">👍 Like</button>
+                <button id="watchLaterBtn" class="btn">⏳ Watch later</button>
+            </div>
+            <div id="desc" class="desc"></div>
+        </aside>
+    </main>
+
+    <script type="module">
+        const firebaseConfig = {
+            apiKey: "AIzaSyCzECjXIk1XLJhyiZRllm0q4u2jl2bGu74",
+            authDomain: "gyantube-9162.firebaseapp.com",
+            projectId: "gyantube-9162",
+            storageBucket: "gyantube-9162.firebasestorage.app",
+            messagingSenderId: "1004369289621",
+            appId: "1:1004369289621:web:6d428d2ec1bfce261c169c",
+            measurementId: "G-0Q7XTG2VMW"
+        };
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+        import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+        import { getStorage, ref as sRef, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-storage.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-analytics.js";
+
+        const app = initializeApp(firebaseConfig);
+        try { getAnalytics(app); } catch (e) { }
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+
+        const params = new URLSearchParams(location.search);
+        const id = params.get('id');
+        const player = document.getElementById('videoPlayer');
+        const titleEl = document.getElementById('title');
+        const metaLine = document.getElementById('metaLine');
+        const desc = document.getElementById('desc');
+        const likeBtn = document.getElementById('likeBtn');
+        const watchLaterBtn = document.getElementById('watchLaterBtn');
+
+        if (!id) { titleEl.innerText = 'Missing video id'; throw new Error('missing id'); }
+
+        async function load() {
+            const ref = doc(db, 'videos', id);
+            const snap = await getDoc(ref);
+            if (!snap.exists()) { titleEl.innerText = 'Video not found'; return; }
+            const v = snap.data();
+            titleEl.innerText = v.title || 'Untitled';
+            desc.innerText = v.description || '';
+            const created = v.createdAt?.toDate ? v.createdAt.toDate() : new Date();
+            metaLine.innerText = `${v.uploaderName || 'Unknown'} · ${v.views ? (Number(v.views).toLocaleString() + ' views · ') : ''}${created.toLocaleDateString()}`;
+
+            if (v.thumbnailURL) player.poster = v.thumbnailURL;
+
+            if (v.storagePath) {
+                try {
+                    const vidRef = sRef(storage, v.storagePath);
+                    const url = await getDownloadURL(vidRef);
+                    player.src = url;
+                } catch (e) {
+                    if (v.videoURL) player.src = v.videoURL;
+                }
+            } else if (v.videoURL) player.src = v.videoURL;
+
+            // mark watched in history
+            try {
+                const key = 'yt_watch_history_v1';
+                const arr = JSON.parse(localStorage.getItem(key) || '[]');
+                if (!arr.includes(id)) { arr.unshift(id); if (arr.length > 200) arr.splice(200); localStorage.setItem(key, JSON.stringify(arr)); }
+            } catch (e) { }
+            // like/watch-later UI
+            updateLikeUI();
+            updateWatchLaterUI();
+        }
+
+        function getList(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
+        function toggleInList(key, id) {
+            const arr = getList(key);
+            const idx = arr.indexOf(id);
+            if (idx === -1) arr.unshift(id); else arr.splice(idx, 1);
+            localStorage.setItem(key, JSON.stringify(arr));
+            return arr.indexOf(id) !== -1;
+        }
+        function updateLikeUI() { const liked = getList('yt_liked_v1').includes(id); likeBtn.textContent = liked ? '💖 Liked' : '👍 Like'; }
+        function updateWatchLaterUI() { const w = getList('yt_watchlater_v1').includes(id); watchLaterBtn.textContent = w ? '✔ Watch later' : '⏳ Watch later'; }
+
+        likeBtn.addEventListener('click', () => { toggleInList('yt_liked_v1', id); updateLikeUI(); });
+        watchLaterBtn.addEventListener('click', () => { toggleInList('yt_watchlater_v1', id); updateWatchLaterUI(); });
+
+        load();
+    </script>
+</body>
+</html>

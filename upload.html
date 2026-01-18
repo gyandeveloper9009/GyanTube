@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gyantube — Upload (fast resumable)</title>
+    <style>
+        :root {
+            --bg: #0f0f12;
+            --card: #0b0b0c;
+            --text: #e6eef6;
+            --muted: #9aa3ad;
+            --accent: #ff0000
+        }
+
+        body {
+            margin: 0;
+            font-family: Inter,system-ui;
+            background: var(--bg);
+            color: var(--text);
+            padding: 18px
+        }
+
+        .wrap {
+            max-width: 960px;
+            margin: 0 auto
+        }
+
+        h1 {
+            margin: 0 0 12px
+        }
+
+        .card {
+            background: var(--card);
+            padding: 16px;
+            border-radius: 12px
+        }
+
+        label {
+            display: block;
+            margin-top: 10px
+        }
+
+        input, textarea, select, button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 6px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.04);
+            background: transparent;
+            color: var(--text)
+        }
+
+        .row {
+            display: flex;
+            gap: 8px
+        }
+
+            .row > * {
+                flex: 1
+            }
+
+        .btn {
+            width: auto;
+            padding: 10px 14px;
+            background: var(--accent);
+            border: 0;
+            border-radius: 8px;
+            color: #fff;
+            cursor: pointer
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .progress {
+            height: 10px;
+            background: #111;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 10px
+        }
+
+        .bar {
+            height: 100%;
+            width: 0;
+            background: var(--accent);
+            transition: width .2s
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 8px
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <h1>Upload — Fast resumable uploads</h1>
+        <div class="card">
+            <div id="authMsg" class="muted">Checking session...</div>
+
+            <label>Video file (large files supported)</label>
+            <input id="file" type="file" accept="video/*" />
+
+            <div class="row" style="margin-top:6px">
+                <div>
+                    <label>Title</label>
+                    <input id="title" placeholder="Video title" />
+                </div>
+                <div>
+                    <label>Category</label>
+                    <input id="category" placeholder="Category (e.g., Music)" />
+                </div>
+            </div>
+
+            <label>Description</label>
+            <textarea id="description" rows="4"></textarea>
+
+            <label>Thumbnail (optional)</label>
+            <input id="thumb" type="file" accept="image/*" />
+
+            <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+                <button id="startBtn" class="btn">Start upload (fast)</button>
+                <div id="status" class="muted">Idle</div>
+            </div>
+
+            <div class="progress"><div id="bar" class="bar"></div></div>
+            <div id="hint" class="hint">This page tries a faster resumable REST upload (Firebase authenticated). Falls back to SDK if needed.</div>
+        </div>
+    </div>
+
+    <script type="module">
+        const firebaseConfig = {
+            apiKey: "AIzaSyCzECjXIk1XLJhyiZRllm0q4u2jl2bGu74",
+            authDomain: "gyantube-9162.firebaseapp.com",
+            projectId: "gyantube-9162",
+            storageBucket: "gyantube-9162.firebasestorage.app",
+            messagingSenderId: "1004369289621",
+            appId: "1:1004369289621:web:6d428d2ec1bfce261c169c",
+            measurementId: "G-0Q7XTG2VMW"
+        };
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-analytics.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+        import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-storage.js";
+
+        const app = initializeApp(firebaseConfig);
+        try { getAnalytics(app); } catch (e) { }
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+
+        const fileInput = document.getElementById('file');
+        const thumbInput = document.getElementById('thumb');
+        const titleInput = document.getElementById('title');
+        const descInput = document.getElementById('description');
+        const catInput = document.getElementById('category');
+        const startBtn = document.getElementById('startBtn');
+        const status = document.getElementById('status');
+        const bar = document.getElementById('bar');
+        const authMsg = document.getElementById('authMsg');
+
+        const FAST_CHUNK_SIZE = 16 * 1024 * 1024;
+
+        function setStatus(s) { status.textContent = s; }
+        function setProgress(p) { bar.style.width = Math.round(p * 100) + '%'; }
+        function sanitizeFilename(n) { return String(n || '').replace(/[^\w.\-() ]/g, '_').slice(0, 200); }
+        function dataURLtoBlob(dataurl) { const arr = dataurl.split(','); const mime = arr[0].match(/:(.*?);/)[1]; const bstr = atob(arr[1]); let n = bstr.length; const u8 = new Uint8Array(n); while (n--) u8[n] = bstr.charCodeAt(n); return new Blob([u8], { type: mime }); }
+
+        async function extractThumbAndDuration(file) {
+            return new Promise((resolve) => {
+                try {
+                    const url = URL.createObjectURL(file);
+                    const v = document.createElement('video');
+                    v.preload = 'metadata';
+                    v.src = url;
+                    v.muted = true;
+                    v.addEventListener('loadedmetadata', () => {
+                        const duration = Math.round(v.duration || 0);
+                        v.currentTime = Math.min(1, (v.duration || 0) / 2);
+                        v.addEventListener('seeked', () => {
+                            try {
+                                const canvas = document.createElement('canvas');
+                                canvas.width = v.videoWidth || 640;
+                                canvas.height = v.videoHeight || 360;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+                                const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                                URL.revokeObjectURL(url);
+                                resolve({ duration, thumbnailDataUrl: dataUrl });
+                            } catch (e) {
+                                URL.revokeObjectURL(url);
+                                resolve({ duration, thumbnailDataUrl: null });
+                            }
+                        }, { once: true });
+                    }, { once: true });
+                } catch (e) { resolve({ duration: 0, thumbnailDataUrl: null }); }
+            });
+        }
+
+        function getLocalSession() { try { return JSON.parse(localStorage.getItem('yt_local_session') || 'null'); } catch (e) { return null; } }
+        async function getUnifiedUser() { const fb = auth.currentUser; if (fb) return { type: 'firebase', uid: fb.uid, email: fb.email, name: fb.displayName || fb.email, getIdToken: () => fb.getIdToken() }; const local = getLocalSession(); if (local) return { type: 'local', uid: 'local:' + local.email, email: local.email, name: local.name }; return { type: 'none' }; }
+
+        onAuthStateChanged(auth, () => refreshAuthUI());
+        async function refreshAuthUI() { const u = await getUnifiedUser(); if (u.type === 'none') { authMsg.innerHTML = 'You must sign in to upload. <a href="signin.html">Sign in</a>'; } else { authMsg.textContent = 'Signed in as ' + (u.name || u.email) + ' (' + u.type + ')'; } }
+        refreshAuthUI();
+
+        async function createResumableSession(bucket, uploadPath, contentType, idToken) {
+            const endpoint = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o?uploadType=resumable&name=${encodeURIComponent(uploadPath)}`;
+            const headers = { 'X-Goog-Upload-Protocol': 'resumable', 'Content-Type': 'application/json; charset=UTF-8' };
+            if (idToken) headers['Authorization'] = 'Bearer ' + idToken;
+            const metadata = { name: uploadPath, contentType };
+            const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(metadata) });
+            if (!res.ok) { const text = await res.text().catch(() => ''); throw new Error('Failed to create session: ' + res.status + ' ' + text); }
+            const sessionUrl = res.headers.get('Location');
+            if (!sessionUrl) throw new Error('No session URL returned');
+            return sessionUrl;
+        }
+
+        async function uploadChunkToSession(sessionUrl, file, start, endExclusive, total) {
+            const chunk = file.slice(start, endExclusive);
+            const headers = { 'Content-Type': chunk.type || 'application/octet-stream', 'Content-Range': `bytes ${start}-${endExclusive - 1}/${total}` };
+            const res = await fetch(sessionUrl, { method: 'PUT', headers, body: chunk });
+            if (res.status === 308) return { done: false, status: 308 };
+            if (res.ok) { const json = await res.json().catch(() => null); return { done: true, status: res.status, metadata: json }; }
+            const text = await res.text().catch(() => ''); throw new Error('Chunk upload failed: ' + res.status + ' ' + text);
+        }
+
+        async function uploadWithResumableREST(file, storageBucket, storagePath, onProgress, getIdTokenFunc) {
+            if (typeof getIdTokenFunc !== 'function') throw new Error('No ID token function provided');
+            const idToken = await getIdTokenFunc();
+            if (!idToken) throw new Error('No ID token available');
+            const sessionUrl = await createResumableSession(storageBucket, storagePath, file.type || 'application/octet-stream', idToken);
+            const total = file.size;
+            const chunkSize = Math.max(FAST_CHUNK_SIZE, 4 * 1024 * 1024);
+            let offset = 0;
+            while (offset < total) {
+                const end = Math.min(offset + chunkSize, total);
+                const res = await uploadChunkToSession(sessionUrl, file, offset, end, total);
+                onProgress(Math.min(1, end / total));
+                if (res.done) return res.metadata || { name: storagePath };
+                offset = end;
+            }
+            throw new Error('Upload did not finalize');
+        }
+
+        async function uploadWithSDK(file, storagePath, onProgress) {
+            const ref = sRef(storage, storagePath);
+            const uploadTask = uploadBytesResumable(ref, file);
+            return new Promise((resolve, reject) => {
+                uploadTask.on('state_changed', snapshot => {
+                    const p = snapshot.bytesTransferred / snapshot.totalBytes;
+                    onProgress(p);
+                }, err => reject(err), async () => {
+                    try { const url = await getDownloadURL(ref); resolve({ name: storagePath, url }); } catch (e) { reject(e); }
+                });
+            });
+        }
+
+        startBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) { alert('Select a video file'); return; }
+            startBtn.disabled = true;
+            setProgress(0);
+            setStatus('Preparing ...');
+
+            const title = titleInput.value || file.name;
+            const description = descInput.value || '';
+            const category = catInput.value || '';
+
+            const info = await extractThumbAndDuration(file);
+            const duration = info.duration || 0;
+            let thumbBlob = null;
+            const suppliedThumb = thumbInput.files[0];
+            if (suppliedThumb) thumbBlob = suppliedThumb;
+            else if (info.thumbnailDataUrl) thumbBlob = dataURLtoBlob(info.thumbnailDataUrl);
+
+            const u = await getUnifiedUser();
+            if (u.type === 'none') { alert('Sign in first'); startBtn.disabled = false; return; }
+
+            const ts = Date.now();
+            const uploaderKey = u.type === 'firebase' ? u.uid : ('local:' + u.email);
+            const storagePath = `videos/${uploaderKey}/${ts}_${sanitizeFilename(file.name)}`;
+            const thumbPath = `thumbnails/${uploaderKey}/${ts}_${sanitizeFilename((suppliedThumb ? suppliedThumb.name : 'thumb.jpg'))}`;
+
+            let finalMetadata = null;
+            try {
+                if (u.type === 'firebase' && typeof u.getIdToken === 'function') {
+                    setStatus('Starting fast resumable upload (REST) ...');
+                    try {
+                        const meta = await uploadWithResumableREST(file, firebaseConfig.storageBucket, storagePath, p => setProgress(p), () => u.getIdToken());
+                        finalMetadata = meta; setStatus('Upload finished (REST)');
+                    } catch (restErr) {
+                        console.warn('REST failed, falling back to SDK:', restErr);
+                        setStatus('REST failed, switching to SDK upload ...');
+                        const sdkResult = await uploadWithSDK(file, storagePath, p => setProgress(p));
+                        finalMetadata = sdkResult; setStatus('Upload finished (SDK)');
+                    }
+                } else {
+                    setStatus('Uploading (SDK resumable) ...');
+                    const sdkResult = await uploadWithSDK(file, storagePath, p => setProgress(p));
+                    finalMetadata = sdkResult; setStatus('Upload finished (SDK)');
+                }
+
+                setStatus('Uploading thumbnail...');
+                let thumbnailURL = '';
+                if (thumbBlob) {
+                    try {
+                        const tRef = sRef(storage, thumbPath);
+                        await uploadBytesResumable(tRef, thumbBlob);
+                        thumbnailURL = await getDownloadURL(tRef);
+                    } catch (e) { console.warn('thumbnail upload failed', e); }
+                }
+
+                setStatus('Saving metadata to Firestore ...');
+                let videoURL = '';
+                try {
+                    if (finalMetadata && finalMetadata.url) videoURL = finalMetadata.url;
+                    else { const ref = sRef(storage, storagePath); videoURL = await getDownloadURL(ref); }
+                } catch (e) { console.warn('unable to get download URL', e); }
+
+                await addDoc(collection(db, 'videos'), {
+                    title, description, category,
+                    uploaderId: uploaderKey, uploaderName: u.name || u.email,
+                    storagePath, videoURL: videoURL || '', thumbnailURL: thumbnailURL || '',
+                    duration, createdAt: serverTimestamp()
+                });
+
+                setStatus('Upload complete');
+                setProgress(1);
+                setTimeout(() => location.href = 'yourvideos.html', 900);
+            } catch (e) {
+                console.error(e);
+                setStatus('Upload error: ' + e.message);
+            } finally { startBtn.disabled = false; }
+        });
+    </script>
+</body>
+</html>

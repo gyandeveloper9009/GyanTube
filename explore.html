@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gyantube — Explore</title>
+    <style>
+        body {
+            font-family: Inter,system-ui;
+            background: #0f0f12;
+            color: #e6eef6;
+            margin: 0;
+            padding: 18px
+        }
+
+        .wrap {
+            max-width: 1000px;
+            margin: 0 auto
+        }
+
+        .cats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px
+        }
+
+        .cat {
+            padding: 10px 14px;
+            border-radius: 999px;
+            background: #0b0b0c;
+            cursor: pointer
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <h1>Explore</h1>
+        <div class="cats">
+            <div class="cat" onclick="location.href='index.html?q=Music'">Music</div>
+            <div class="cat" onclick="location.href='index.html?q=Gaming'">Gaming</div>
+            <div class="cat" onclick="location.href='index.html?q=Education'">Education</div>
+            <div class="cat" onclick="location.href='index.html?q=News'">News</div>
+            <div class="cat" onclick="location.href='index.html?q=Technology'">Technology</div>
+        </div>
+    </div>
+</body>
+</html>

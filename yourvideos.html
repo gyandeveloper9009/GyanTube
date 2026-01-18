@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gyantube — Your videos</title>
+    <style>
+        body {
+            font-family: Inter,system-ui;
+            background: #0f0f12;
+            color: #e6eef6;
+            margin: 0;
+            padding: 18px
+        }
+
+        .wrap {
+            max-width: 1000px;
+            margin: 0 auto
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill,minmax(220px,1fr));
+            gap: 12px
+        }
+
+        .card {
+            background: #0b0b0c;
+            padding: 8px;
+            border-radius: 10px
+        }
+
+        img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 6px
+        }
+
+        .title {
+            font-weight: 700;
+            margin-top: 8px
+        }
+
+        .small {
+            color: #9aa3ad;
+            font-size: 13px
+        }
+
+        .btn {
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 0;
+            background: #ff0000;
+            color: #fff;
+            cursor: pointer
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <h1>Your videos</h1>
+        <div id="notice" class="small">Checking session...</div>
+        <div style="margin:10px 0"><button id="uploadBtn" class="btn">Upload new</button></div>
+        <div id="grid" class="grid"></div>
+    </div>
+
+    <script type="module">
+        const firebaseConfig = {
+            apiKey: "AIzaSyCzECjXIk1XLJhyiZRllm0q4u2jl2bGu74",
+            authDomain: "gyantube-9162.firebaseapp.com",
+            projectId: "gyantube-9162",
+            storageBucket: "gyantube-9162.firebasestorage.app",
+            messagingSenderId: "1004369289621",
+            appId: "1:1004369289621:web:6d428d2ec1bfce261c169c",
+            measurementId: "G-0Q7XTG2VMW"
+        };
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+        import { getFirestore, collection, query, where, orderBy, getDocs } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+        import { getAuth } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-analytics.js";
+
+        const app = initializeApp(firebaseConfig);
+        try { getAnalytics(app); } catch (e) { }
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        function getLocalSession() { try { return JSON.parse(localStorage.getItem('yt_local_session') || 'null'); } catch (e) { return null; } }
+        async function getUnifiedUser() { const fb = auth.currentUser; if (fb) return { type: 'firebase', uid: fb.uid, email: fb.email, name: fb.displayName || fb.email }; const local = getLocalSession(); if (local) return { type: 'local', uid: 'local:' + local.email, email: local.email, name: local.name }; return { type: 'none' }; }
+
+        const notice = document.getElementById('notice');
+        const grid = document.getElementById('grid');
+        document.getElementById('uploadBtn').addEventListener('click', () => location.href = 'upload.html');
+
+        (async function loadMyVideos() {
+            const u = await getUnifiedUser();
+            if (u.type === 'none') { notice.innerText = 'Sign in to see your uploads'; grid.innerHTML = ''; return; }
+            notice.innerText = 'Signed in as ' + (u.name || u.email);
+            const uploaderKey = u.type === 'firebase' ? u.uid : ('local:' + u.email);
+            try {
+                const q = query(collection(db, 'videos'), where('uploaderId', '==', uploaderKey), orderBy('createdAt', 'desc'));
+                const snap = await getDocs(q);
+                grid.innerHTML = '';
+                if (snap.empty) { grid.innerHTML = '<div class="small" style="color:#9aa3ad">You have no uploads</div>'; return; }
+                snap.forEach(d => {
+                    const v = d.data(); v.id = d.id;
+                    const div = document.createElement('div'); div.className = 'card';
+                    div.innerHTML = `<a href="watch.html?id=${v.id}" style="text-decoration:none;color:inherit">
+                <img src="${v.thumbnailURL || ''}" alt="${escapeHtml(v.title || '')}"/>
+                <div class="title">${escapeHtml(v.title || 'Untitled')}</div>
+                <div class="small">${v.duration ? Math.floor(v.duration / 60) + 'm' : ''} • ${new Date(v.createdAt?.toDate?.() || v.createdAt || Date.now()).toLocaleDateString()}</div>
+              </a>`;
+                    grid.appendChild(div);
+                });
+            } catch (e) {
+                console.error(e); grid.innerHTML = '<div class="small" style="color:#9aa3ad">Unable to load</div>';
+            }
+        })();
+
+        function escapeHtml(s) { if (!s) return ''; return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+    </script>
+</body>
+</html>

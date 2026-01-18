@@ -1,0 +1,415 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gyantube — Home</title>
+    <style>
+        :root {
+            --bg: #0f0f12;
+            --panel: #0b0b0c;
+            --text: #e6eef6;
+            --muted: #9aa3ad;
+            --accent: #ff0000;
+            --chip: #1a1a1c
+        }
+
+        body {
+            margin: 0;
+            font-family: Inter,system-ui;
+            background: var(--bg);
+            color: var(--text)
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            position: sticky;
+            top: 0;
+            background: linear-gradient(180deg,rgba(0,0,0,0.18),transparent);
+            z-index: 40
+        }
+
+        .branding {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700
+        }
+
+        .searchbar {
+            flex: 1;
+            display: flex;
+            gap: 8px
+        }
+
+            .searchbar input {
+                flex: 1;
+                padding: 8px 12px;
+                border-radius: 999px;
+                border: 0;
+                background: var(--panel);
+                color: var(--text)
+            }
+
+        .icon-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            border: 0;
+            background: transparent;
+            color: var(--text);
+            display: grid;
+            place-items: center;
+            cursor: pointer
+        }
+
+        .avatar {
+            width: 36px;
+            height: 36;
+            border-radius: 999px;
+            background: linear-gradient(45deg,#f5b,#5bf);
+            display: grid;
+            place-items: center;
+            color: #fff;
+            font-weight: 700
+        }
+
+        .app {
+            display: flex;
+            gap: 18px;
+            max-width: 1280px;
+            margin: 12px auto;
+            padding: 0 12px
+        }
+
+        .sidebar {
+            width: 260px;
+            padding: 12px;
+            position: sticky;
+            top: 66px;
+            height: calc(100vh - 86px)
+        }
+
+        .nav-item {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding: 10px;
+            border-radius: 8px;
+            color: var(--text);
+            cursor: pointer
+        }
+
+            .nav-item:hover {
+                background: rgba(255,255,255,0.02)
+            }
+
+        .main {
+            flex: 1;
+            min-width: 0
+        }
+
+        .chips {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 8px 0 16px
+        }
+
+        .chip {
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: var(--chip);
+            color: var(--text);
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            border: 1px solid rgba(255,255,255,0.02)
+        }
+
+            .chip.active {
+                background: rgba(255,255,255,0.04)
+            }
+
+        .results-list {
+            display: flex;
+            flex-direction: column;
+            gap: 18px
+        }
+
+        .result {
+            display: flex;
+            gap: 14px;
+            align-items: flex-start;
+            padding: 10px;
+            border-radius: 10px
+        }
+
+        .thumb {
+            width: 360px;
+            height: 202px;
+            border-radius: 10px;
+            object-fit: cover;
+            background: #000;
+            position: relative;
+            overflow: hidden
+        }
+
+        .duration {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            background: rgba(0,0,0,0.7);
+            padding: 4px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 12px;
+            color: #fff
+        }
+
+        .result-meta {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px
+        }
+
+        .result-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin: 0
+        }
+
+        .result-sub {
+            color: var(--muted);
+            font-size: 14px
+        }
+
+        @media(max-width:1100px) {
+            .sidebar {
+                display: none
+            }
+
+            .thumb {
+                width: 320px;
+                height: 180px
+            }
+        }
+
+        @media(max-width:700px) {
+            .thumb {
+                width: 180px;
+                height: 100px
+            }
+
+            .result-title {
+                font-size: 15px
+            }
+
+            .chips {
+                overflow: auto;
+                white-space: nowrap
+            }
+
+            .chip {
+                flex: 0 0 auto
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="branding">
+            <svg width="36" height="24" viewBox="0 0 24 24" fill="none" style="margin-right:6px">
+                <rect width="24" height="24" rx="4" fill="#ff0000"></rect>
+                <path d="M9 8.5v7l6-3.5-6-3.5z" fill="#fff"></path>
+            </svg>
+            Gyantube
+        </div>
+
+        <div class="searchbar">
+            <input id="searchInput" placeholder="Search videos, channels..." />
+            <button id="searchBtn" class="icon-btn" title="Search">🔍</button>
+            <button id="micBtn" class="icon-btn" title="Voice">🎤</button>
+        </div>
+
+        <button id="createBtn" class="icon-btn" title="Create">＋</button>
+        <button id="bellBtn" class="icon-btn" title="Notifications">🔔</button>
+        <div id="avatarBtn" class="avatar" title="Profile">U</div>
+    </div>
+
+    <div class="app">
+        <aside class="sidebar" id="sidebar">
+            <div style="margin-bottom:14px">
+                <div class="nav-item" onclick="location.href='index.html'">🏠 Home</div>
+                <div class="nav-item" onclick="location.href='shorts.html'">🎬 Shorts</div>
+                <div class="nav-item" onclick="location.href='subscriptions.html'">📺 Subscriptions</div>
+            </div>
+
+            <div style="margin-bottom:14px">
+                <div style="font-size:12px;color:var(--muted);padding:8px 10px">You</div>
+                <div class="nav-item" onclick="location.href='history.html'">⏱ History</div>
+                <div class="nav-item" onclick="location.href='playlists.html'">📚 Playlists</div>
+                <div class="nav-item" onclick="location.href='watchlater.html'">⏳ Watch later</div>
+                <div class="nav-item" onclick="location.href='liked.html'">👍 Liked videos</div>
+                <div class="nav-item" onclick="location.href='yourvideos.html'">📹 Your videos</div>
+                <div class="nav-item" onclick="location.href='downloads.html'">⬇ Downloads</div>
+            </div>
+
+            <div>
+                <div style="font-size:12px;color:var(--muted);padding:8px 10px">Explore</div>
+                <div class="nav-item" onclick="location.href='explore.html'">🧭 Explore</div>
+                <div class="nav-item" onclick="location.href='create.html'">✏️ Create</div>
+                <div class="nav-item" onclick="location.href='notifications.html'">🔔 Notifications</div>
+            </div>
+        </aside>
+
+        <main class="main">
+            <div class="chips" id="chips">
+                <div class="chip active" data-filter="all">All</div>
+                <div class="chip" data-filter="shorts">Shorts</div>
+                <div class="chip" data-filter="videos">Videos</div>
+                <div class="chip" data-filter="unwatched">Unwatched</div>
+                <div class="chip" data-filter="watched">Watched</div>
+                <div class="chip" data-filter="recent">Recently uploaded</div>
+                <div class="chip" data-filter="live">Live</div>
+                <div class="chip" data-filter="under4">Under 4 mins</div>
+                <div class="chip" data-filter="4to20">4–20 mins</div>
+                <div class="chip" data-filter="over20">Over 20 mins</div>
+            </div>
+
+            <div id="results" class="results-list">
+                <div class="small" style="color:#9aa3ad">Loading videos...</div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        const firebaseConfig = {
+            apiKey: "AIzaSyCzECjXIk1XLJhyiZRllm0q4u2jl2bGu74",
+            authDomain: "gyantube-9162.firebaseapp.com",
+            projectId: "gyantube-9162",
+            storageBucket: "gyantube-9162.firebasestorage.app",
+            messagingSenderId: "1004369289621",
+            appId: "1:1004369289621:web:6d428d2ec1bfce261c169c",
+            measurementId: "G-0Q7XTG2VMW"
+        };
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+        import { getFirestore, collection, query, orderBy, getDocs } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+        import { getAuth } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+        import { getStorage, ref as sRef, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-storage.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-analytics.js";
+
+        const app = initializeApp(firebaseConfig);
+        try { getAnalytics(app); } catch (e) { }
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+        const auth = getAuth(app);
+
+        function getLocalSession() { try { return JSON.parse(localStorage.getItem('yt_local_session') || 'null'); } catch (e) { return null; } }
+        async function getUnifiedUser() { const fb = auth.currentUser; if (fb) return { type: 'firebase', uid: fb.uid, email: fb.email, name: fb.displayName || fb.email }; const local = getLocalSession(); if (local) return { type: 'local', uid: 'local:' + local.email, email: local.email, name: local.name }; return { type: 'none' }; }
+
+        async function updateAvatar() {
+            const u = await getUnifiedUser();
+            const avatarBtn = document.getElementById('avatarBtn');
+            if (u.type === 'none') { avatarBtn.innerText = 'U'; avatarBtn.title = 'Sign in'; }
+            else { const initials = (u.name || u.email || '').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase(); avatarBtn.innerText = initials || 'U'; avatarBtn.title = (u.name || u.email); }
+        }
+        document.getElementById('avatarBtn').addEventListener('click', async () => {
+            const u = await getUnifiedUser();
+            if (u.type === 'none') location.href = 'signin.html';
+            else if (confirm('Signed in as ' + (u.name || u.email) + '\n\nSign out?')) { try { await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js').then(m => m.getAuth()).then(a => a.signOut && a.signOut()); } catch (e) { } localStorage.removeItem('yt_local_session'); location.reload(); }
+        });
+        updateAvatar();
+
+        const chips = document.getElementById('chips');
+        chips.addEventListener('click', (e) => {
+            const ch = e.target.closest('.chip'); if (!ch) return;
+            document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+            ch.classList.add('active');
+            runSearch(document.getElementById('searchInput').value || '');
+        });
+
+        document.getElementById('searchBtn').addEventListener('click', () => runSearch(document.getElementById('searchInput').value || ''));
+        document.getElementById('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runSearch(e.target.value); });
+
+        let allVideos = [];
+        async function loadVideos() {
+            document.getElementById('results').innerHTML = '<div style="color:#9aa3ad">Fetching videos…</div>';
+            try {
+                const q = query(collection(db, 'videos'), orderBy('createdAt', 'desc'));
+                const snap = await getDocs(q);
+                allVideos = [];
+                snap.forEach(d => {
+                    const v = d.data(); v.id = d.id;
+                    v.duration = v.duration || 0;
+                    v.thumbnailURL = v.thumbnailURL || v.videoURL || '';
+                    v.title = v.title || 'Untitled';
+                    v.description = v.description || '';
+                    v.uploaderName = v.uploaderName || 'Unknown';
+                    v.createdAtDate = v.createdAt?.toDate ? v.createdAt.toDate() : new Date();
+                    v.isLive = !!v.isLive;
+                    allVideos.push(v);
+                });
+                renderResults(allVideos);
+            } catch (e) {
+                console.error(e);
+                document.getElementById('results').innerHTML = '<div style="color:#9aa3ad">Unable to load videos.</div>';
+            }
+        }
+
+        function formatDuration(sec) {
+            sec = Math.max(0, Math.round(sec || 0));
+            const h = Math.floor(sec / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = sec % 60;
+            if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            return `${m}:${String(s).padStart(2, '0')}`;
+        }
+
+        function timeAgo(date) {
+            const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+            if (diff < 60) return `${diff}s ago`;
+            if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+            if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+            if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+            return date.toLocaleDateString();
+        }
+
+        function renderResults(items) {
+            const results = document.getElementById('results');
+            if (!items || items.length === 0) { results.innerHTML = '<div style="color:#9aa3ad">No results</div>'; return; }
+            results.innerHTML = '';
+            const watchHistory = (function () { try { return JSON.parse(localStorage.getItem('yt_watch_history_v1') || '[]'); } catch (e) { return []; } })();
+            for (const v of items) {
+                const a = document.createElement('a');
+                a.href = `watch.html?id=${v.id}`; a.className = 'result'; a.style.textDecoration = 'none'; a.style.color = 'inherit';
+
+                const thumb = document.createElement('div'); thumb.className = 'thumb';
+                const img = document.createElement('img'); img.src = v.thumbnailURL || ''; img.alt = v.title; img.style.width = '100%'; img.style.height = '100%'; img.style.objectFit = 'cover'; img.loading = 'lazy';
+                thumb.appendChild(img);
+                const dur = document.createElement('div'); dur.className = 'duration'; dur.innerText = v.isLive ? 'LIVE' : formatDuration(v.duration); thumb.appendChild(dur);
+
+                const meta = document.createElement('div'); meta.className = 'result-meta';
+                meta.innerHTML = `<div class="result-title">${escapeHtml(v.title)}</div>
+                              <div class="result-sub">${escapeHtml(v.uploaderName)} • ${v.views ? (Number(v.views).toLocaleString() + ' views • ') : ''}${timeAgo(v.createdAtDate)}</div>
+                              <div style="color:var(--muted);font-size:13px">${escapeHtml(v.description).slice(0, 420)}</div>`;
+
+                a.appendChild(thumb); a.appendChild(meta);
+
+                if (watchHistory.includes(v.id)) { a.style.opacity = '0.9'; }
+                results.appendChild(a);
+            }
+        }
+
+        function escapeHtml(s) { if (!s) return ''; return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+
+        await loadVideos();
+    </script>
+</body>
+</html>

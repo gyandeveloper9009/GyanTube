@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gyantube — Sign in</title>
+    <style>
+        body {
+            font-family: Inter,system-ui;
+            background: #0f0f12;
+            color: #e6eef6;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh
+        }
+
+        .card {
+            width: 420px;
+            background: #0b0b0c;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 6px 24px rgba(0,0,0,0.6)
+        }
+
+        h2 {
+            margin: 0 0 12px
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.04);
+            background: transparent;
+            color: inherit
+        }
+
+        .modes {
+            display: flex;
+            gap: 8px;
+            margin: 6px 0 12px
+        }
+
+        .btn {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 0;
+            background: #ff0000;
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer
+        }
+
+        a {
+            color: #8fb0ff;
+            text-decoration: none
+        }
+
+        .small {
+            font-size: 13px;
+            color: #9aa3ad
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Sign in</h2>
+
+        <div class="modes">
+            <label style="cursor:pointer"><input type="radio" name="mode" value="firebase" checked> Firebase</label>
+            <label style="cursor:pointer"><input type="radio" name="mode" value="local"> Local</label>
+        </div>
+
+        <div id="firebaseForm">
+            <input id="fb_email" type="email" placeholder="Email" />
+            <input id="fb_password" type="password" placeholder="Password" />
+            <div style="display:flex;gap:8px;margin-top:10px">
+                <button id="signinFbBtn" class="btn">Sign in (Firebase)</button>
+                <a href="signup.html" style="align-self:center">Create</a>
+            </div>
+            <div id="fb_msg" class="small" style="margin-top:8px"></div>
+        </div>
+
+        <div id="localForm" style="display:none">
+            <input id="local_email" type="email" placeholder="Email" />
+            <input id="local_password" type="password" placeholder="Password" />
+            <div style="display:flex;gap:8px;margin-top:10px">
+                <button id="signinLocalBtn" class="btn">Sign in (Local)</button>
+                <a href="signup.html?mode=local" style="align-self:center">Create local</a>
+            </div>
+            <div id="local_msg" class="small" style="margin-top:8px;color:#f5c6c6"></div>
+            <div class="small" style="margin-top:6px;color:#9aa3ad">Local accounts stored only in this browser.</div>
+        </div>
+    </div>
+
+    <script type="module">
+        const firebaseConfig = {
+            apiKey: "AIzaSyCzECjXIk1XLJhyiZRllm0q4u2jl2bGu74",
+            authDomain: "gyantube-9162.firebaseapp.com",
+            projectId: "gyantube-9162",
+            storageBucket: "gyantube-9162.firebasestorage.app",
+            messagingSenderId: "1004369289621",
+            appId: "1:1004369289621:web:6d428d2ec1bfce261c169c",
+            measurementId: "G-0Q7XTG2VMW"
+        };
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-analytics.js";
+
+        const app = initializeApp(firebaseConfig);
+        try { getAnalytics(app); } catch (e) { }
+        const auth = getAuth(app);
+
+        const modeEls = document.querySelectorAll('input[name="mode"]');
+        const firebaseForm = document.getElementById('firebaseForm');
+        const localForm = document.getElementById('localForm');
+        modeEls.forEach(r => r.addEventListener('change', () => {
+            if (document.querySelector('input[name="mode"]:checked').value === 'local') {
+                firebaseForm.style.display = 'none';
+                localForm.style.display = '';
+            } else {
+                firebaseForm.style.display = '';
+                localForm.style.display = 'none';
+            }
+        }));
+
+        document.getElementById('signinFbBtn').addEventListener('click', async () => {
+            const email = document.getElementById('fb_email').value.trim();
+            const password = document.getElementById('fb_password').value;
+            const fb_msg = document.getElementById('fb_msg');
+            fb_msg.textContent = 'Signing in...';
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                fb_msg.textContent = 'Signed in — redirecting...';
+                setTimeout(() => location.href = 'index.html', 700);
+            } catch (err) {
+                fb_msg.textContent = 'Error: ' + (err.message || err.code);
+            }
+        });
+
+        async function sha256Hex(msg) {
+            const u = new TextEncoder().encode(msg);
+            const hash = await crypto.subtle.digest('SHA-256', u);
+            return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        function randomHex(bytes = 16) { const a = new Uint8Array(bytes); crypto.getRandomValues(a); return Array.from(a).map(x => x.toString(16).padStart(2, '0')).join(''); }
+        function getLocalUsers() { try { return JSON.parse(localStorage.getItem('yt_local_users') || '{}'); } catch (e) { return {}; } }
+        function saveLocalUsers(u) { localStorage.setItem('yt_local_users', JSON.stringify(u)); }
+        function setLocalSession(info) { localStorage.setItem('yt_local_session', JSON.stringify(info)); }
+
+        document.getElementById('signinLocalBtn').addEventListener('click', async () => {
+            const emailRaw = document.getElementById('local_email').value || '';
+            const pwd = document.getElementById('local_password').value || '';
+            const msg = document.getElementById('local_msg');
+            const email = String(emailRaw).trim().toLowerCase();
+            if (!email || !pwd) { msg.textContent = 'Email and password required'; return; }
+            msg.textContent = 'Checking local account...';
+            try {
+                const users = getLocalUsers();
+                const u = users[email];
+                if (!u) { msg.textContent = 'Local account not found.'; return; }
+                const calc = await sha256Hex(u.salt + pwd);
+                if (calc !== u.hash) { msg.textContent = 'Invalid password'; return; }
+                setLocalSession({ email, name: u.name || email.split('@')[0] });
+                msg.textContent = 'Signed in locally — redirecting...';
+                setTimeout(() => location.href = 'index.html', 700);
+            } catch (e) { msg.textContent = 'Error: ' + e.message; }
+        });
+
+        (function () {
+            try {
+                const local = JSON.parse(localStorage.getItem('yt_local_session') || 'null');
+                if (local && local.email) location.href = 'index.html';
+            } catch (e) { }
+            onAuthStateChanged(auth, user => { if (user) location.href = 'index.html'; });
+        })();
+    </script>
+</body>
+</html>
